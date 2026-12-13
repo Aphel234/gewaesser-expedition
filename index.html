@@ -653,6 +653,39 @@
           grid-template-columns: 1fr;
         }
       }
+
+      #ship,
+      #ship:hover {
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        padding: 0;
+        min-width: 52px;
+      }
+      #vault {
+        max-width: min(92vw, 400px);
+        border: 0;
+        border-radius: 20px;
+        padding: 24px;
+        color: var(--ink);
+      }
+      #vault::backdrop {
+        background: #102f48aa;
+      }
+      #vault input {
+        width: 100%;
+        margin: 12px 0;
+        padding: 12px;
+        font-size: 18px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      #vaultError {
+        color: #932f26;
+      }
     </style>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
@@ -671,7 +704,9 @@
           </p>
         </div>
         <div class="hero-right">
-          <div class="ship" id="ship">⛵</div>
+          <button type="button" class="ship" id="ship" aria-label="Mein Schiff">
+            ⛵
+          </button>
           <div>
             <small id="level">Rang 1</small>
             <div class="rank" id="rank">Schiffsjunge</div>
@@ -927,12 +962,33 @@
         <div id="history"></div>
       </details>
       <footer>
-        Karte mit Daten von Natural Earth · 59 Gewässer · Version 2.0.0. Der
+        Karte mit Daten von Natural Earth · 59 Gewässer · Version 2.1.0. Der
         Spielstand wird, wenn vom Browser unterstützt, in diesem Browser
         gespeichert; Spielstände der Expedition lassen sich als JSON-Datei
         exportieren und auf einem anderen Gerät importieren.
       </footer>
     </main>
+    <dialog id="vault" aria-labelledby="vaultTitle">
+      <form id="unlockForm" autocomplete="off">
+        <h2 id="vaultTitle">⚓ Kapitänskajüte</h2>
+        <label for="secret">Code für die Sicherung</label>
+        <input
+          id="secret"
+          type="password"
+          maxlength="40"
+          autocapitalize="off"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          required
+        />
+        <p role="alert" id="vaultError"></p>
+        <div class="actions">
+          <button type="button" id="dismissVault">Abbrechen</button
+          ><button type="submit" class="primary" id="unlock">Öffnen</button>
+        </div>
+      </form>
+    </dialog>
     <div id="toast" role="status" hidden></div>
     <script>
       "use strict";
@@ -1613,6 +1669,79 @@
               " Der bisherige Spielstand bleibt erhalten.",
           );
         }
+      }
+
+      {
+        const vault = $("vault"),
+          secret = $("secret"),
+          error = $("vaultError");
+        let taps = 0,
+          last = 0;
+        $("ship").onclick = () => {
+          const now = performance.now();
+          taps = now - last < 1500 ? taps + 1 : 1;
+          last = now;
+          if (taps === 5) {
+            taps = 0;
+            vault.showModal();
+            secret.focus();
+          }
+        };
+        $("dismissVault").onclick = () => vault.close();
+        vault.onclose = () => {
+          secret.value = "";
+          error.textContent = "";
+        };
+        $("unlockForm").onkeydown = (e) => e.stopPropagation();
+        $("unlockForm").onsubmit = async (e) => {
+          e.preventDefault();
+          if ($("unlock").disabled) return;
+          const code = secret.value.toUpperCase().replace(/[\s-]/g, "");
+          secret.value = "";
+          error.textContent = "";
+          $("unlock").disabled = true;
+          try {
+            const bytes = Uint8Array.from(
+              atob(
+                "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",
+              ),
+              (c) => c.charCodeAt(0),
+            );
+            const base = await crypto.subtle.importKey(
+              "raw",
+              new TextEncoder().encode(code),
+              "PBKDF2",
+              false,
+              ["deriveKey"],
+            );
+            const key = await crypto.subtle.deriveKey(
+              {
+                name: "PBKDF2",
+                hash: "SHA-256",
+                salt: bytes.slice(0, 16),
+                iterations: 600000,
+              },
+              base,
+              { name: "AES-GCM", length: 256 },
+              false,
+              ["decrypt"],
+            );
+            const clear = await crypto.subtle.decrypt(
+              { name: "AES-GCM", iv: bytes.slice(16, 28) },
+              key,
+              bytes.slice(28),
+            );
+            if (!vault.open) return;
+            vault.close();
+            await importProgress(new Blob([clear]));
+          } catch {
+            error.textContent =
+              "Sicherung konnte nicht geöffnet werden. Prüfe den Code.";
+            secret.focus();
+          } finally {
+            $("unlock").disabled = false;
+          }
+        };
       }
       $("exportSave").onclick = exportProgress;
       $("importSave").onclick = () => $("savefile").click();

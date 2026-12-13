@@ -1,5 +1,5 @@
 const prefix = "expedition:" + self.registration.scope + ":";
-const cacheName = prefix + "2.0.0";
+const cacheName = prefix + "2.1.0";
 const files = [
   "index.html",
   "manifest.webmanifest",
